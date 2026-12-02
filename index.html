@@ -60,12 +60,18 @@
   <main id="lots" class="lots" aria-live="polite"></main>
   <p id="empty" class="empty" hidden>Aucune alerte pour l’instant. La veille t’enverra ici les lots à ≥ 800 € de bénéfice estimé.</p>
 
-  <section class="card messages" id="messages-card" hidden>
-    <h2>Messages de la veille</h2>
+  <!-- 02/12/2026 : messages repliés dans un menu déroulant (trop de messages). -->
+  <details class="card messages" id="messages-card" hidden>
+    <summary>
+      <h2>Messages de la veille <span class="count" id="msg-count"></span></h2>
+      <span class="chev" aria-hidden="true">▾</span>
+      <span class="last" id="msg-last"></span>
+    </summary>
     <ul id="messages"></ul>
-  </section>
+  </details>
 
   <footer class="foot">Données gardées sur ce téléphone uniquement. Les montants sont des estimations BCA : vérifie la fiche avant d’enchérir.</footer>
+  <div class="toast" id="toast" role="status" hidden><span id="toast-text"></span><button id="undo" type="button">Annuler</button></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

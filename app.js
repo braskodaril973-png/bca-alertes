@@ -1,5 +1,5 @@
 // BCA Alertes — page de l'appli : appairage, liste des lots reçus, témoin de vie du PC.
-import {all, getMeta, setMeta, purge} from './db.js';
+import {all, getMeta, setMeta, purge, hideLot, unhideLot} from './db.js';
 
 const $ = s => document.querySelector(s);
 const LATE_MS = 26 * 3600 * 1000;
@@ -119,7 +119,10 @@ function card(l, now) {
       ${l.miss ? `<p class="miss">⚠ À vérifier : ${esc(l.miss)}</p>` : ''}
       <div class="foot-row">
         <span class="countdown ${r.cls}" data-end="${esc(l.end || '')}">⏱ ${esc(r.text)}</span>
-        <a class="btn primary open" href="${esc(/^https:\/\/www\.alcopa-auction\.fr\//.test(l.url) ? l.url : '#')}" target="_blank" rel="noopener">Ouvrir la fiche</a>
+        <span class="actions">
+          <button class="del" type="button" data-del="${esc(l.key)}" aria-label="Supprimer ce véhicule" title="Supprimer ce véhicule">🗑</button>
+          <a class="btn primary open" href="${esc(/^https:\/\/www\.alcopa-auction\.fr\//.test(l.url) ? l.url : '#')}" target="_blank" rel="noopener">Ouvrir la fiche</a>
+        </span>
       </div>
     </div>
   </article>`;
@@ -149,9 +152,15 @@ async function render() {
       ? `⚠ Aucun signal du PC depuis ${h} h : la veille ne tourne peut-être plus (PC éteint, Chrome fermé ?).`
       : `Dernier signal du PC : il y a ${h ? h + ' h ' : ''}${m} min.`;
   }
+  // 02/12/2026 : messages repliés ; le plus récent reste lisible sur une ligne.
   const msgs = (await all('messages')).sort((a, b) => b.at.localeCompare(a.at));
+  const when = t => new Date(t).toLocaleString('fr-FR', {weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
   $('#messages-card').hidden = !msgs.length;
-  $('#messages').innerHTML = msgs.slice(0, 10).map(x => `<li><time>${esc(new Date(x.at).toLocaleString('fr-FR'))}</time>${esc(x.msg)}</li>`).join('');
+  $('#msg-count').textContent = msgs.length || '';
+  $('#msg-last').textContent = msgs.length ? `${when(msgs[0].at)} · ${msgs[0].msg}` : '';
+  $('#messages').innerHTML = msgs
+    .map(x => `<li><time>${esc(when(x.at))}</time><span class="tag ${x.t === 'recap' ? 'recap' : 'sys'}">${x.t === 'recap' ? 'Récap' : 'Info'}</span>${esc(x.msg)}</li>`)
+    .join('');
   const target = new URLSearchParams(location.hash.slice(1)).get('lot');
   if (target) {
     const el = document.getElementById(`lot-${target}`);
@@ -163,6 +172,40 @@ async function render() {
     history.replaceState(null, '', location.pathname);
   }
 }
+/* ---------------- Suppression d'un véhicule (02/12/2026) ---------------- */
+// Le lot disparaît aussitôt ; « Annuler » reste proposé 6 s. Un lot supprimé ne revient pas,
+// même si la veille le renvoie (clé gardée dans la base du téléphone, voir db.js).
+let removed = null, toastTimer = 0;
+$('#lots').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]');
+  if (!b) return;
+  const key = b.dataset.del;
+  const lot = (await all('lots')).find(l => String(l.key) === key);
+  if (!lot) return;
+  const el = b.closest('.lot');
+  el.style.maxHeight = el.offsetHeight + 'px';
+  el.classList.add('leaving');
+  removed = lot;
+  await hideLot(key);
+  setTimeout(() => void render(), 260);
+  $('#toast-text').textContent = `${String(lot.v || 'Véhicule').split(' ').slice(0, 2).join(' ')} supprimé. Il ne reviendra pas, même si la veille le renvoie.`;
+  $('#toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    $('#toast').hidden = true;
+    removed = null;
+  }, 6000);
+});
+$('#undo').onclick = async () => {
+  if (!removed) return;
+  const lot = removed;
+  removed = null;
+  clearTimeout(toastTimer);
+  $('#toast').hidden = true;
+  await unhideLot(lot);
+  await render();
+};
+
 for (const chip of document.querySelectorAll('[data-filter]'))
   chip.onclick = () => {
     filter = chip.dataset.filter;

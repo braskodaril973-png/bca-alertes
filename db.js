@@ -34,10 +34,30 @@ export const remove = (store, key) => run(store, 'readwrite', s => s.delete(key)
 export const getMeta = async id => (await get('meta', id))?.value ?? null;
 export const setMeta = (id, value) => put('meta', {id, value});
 
-/** Notification reçue → rangée : lot (une ligne par lot) ou message système (20 derniers). */
+/* 02/12/2026 · Véhicules supprimés par l'utilisateur : leurs clés sont gardées (500 au plus)
+   pour qu'une nouvelle alerte de la veille sur le même lot (enchère changée, fin < 2 h…)
+   ne le fasse pas revenir. */
+const HIDDEN = 'hiddenLots';
+export const hiddenLots = async () => new Set((await getMeta(HIDDEN)) || []);
+export async function hideLot(key) {
+  const list = [...(await hiddenLots())].filter(k => k !== String(key));
+  list.push(String(key));
+  await setMeta(HIDDEN, list.slice(-500));
+  await remove('lots', String(key));
+}
+/** Annulation de la suppression : la clé est retirée et le lot remis tel qu'il était. */
+export async function unhideLot(lot) {
+  const list = [...(await hiddenLots())].filter(k => k !== String(lot.key));
+  await setMeta(HIDDEN, list);
+  await put('lots', lot);
+}
+
+/** Notification reçue → rangée : lot (une ligne par lot) ou message système (20 derniers).
+ *  Renvoie {hidden: true} pour un lot supprimé par l'utilisateur (rien n'est rangé). */
 export async function store(data) {
   const at = data.at || new Date().toISOString();
   await setMeta('lastPush', at);
+  if (data.t === 'lot' && data.lot?.key && (await hiddenLots()).has(String(data.lot.key))) return {hidden: true};
   if (data.t === 'lot' && data.lot?.key) {
     const before = await get('lots', String(data.lot.key));
     await put('lots', {...before, ...data.lot, key: String(data.lot.key), kind: data.kind, receivedAt: at, seen: false,

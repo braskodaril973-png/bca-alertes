@@ -1,7 +1,7 @@
 // BCA Alertes — service worker : notifications push de la veille BénefClicAuto, appli hors ligne.
 import {store} from './db.js';
 
-const CACHE = 'bca-alertes-v2';
+const CACHE = 'bca-alertes-v3';
 const SHELL = ['./', './index.html', './app.css', './app.js', './db.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -48,7 +48,14 @@ self.addEventListener('push', e => {
     } catch {
       data = {t: 'sys', msg: 'Message illisible reçu de la veille.'};
     }
-    await store(data).catch(() => {});
+    const kept = await store(data).catch(() => ({}));
+    // 02/12/2026 : lot supprimé par l'utilisateur → aucune alerte visible. Chrome exige
+    // une notification par message reçu : elle est créée en silence puis fermée aussitôt.
+    if (kept?.hidden) {
+      await self.registration.showNotification('BCA Alertes', {tag: 'bca-hidden', silent: true, icon: './icon-192.png'});
+      for (const n of await self.registration.getNotifications({tag: 'bca-hidden'})) n.close();
+      return;
+    }
     const {title, options} = notice(data);
     // Chrome exige une notification visible pour chaque message reçu.
     await self.registration.showNotification(title.slice(0, 120), options);

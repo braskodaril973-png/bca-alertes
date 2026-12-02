@@ -38,3 +38,9 @@ Si le téléphone se désabonne (appli désinstallée, données effacées), la v
 ## Mettre à jour l'appli
 
 Remplace les fichiers chez l'hébergeur. Le téléphone prend la nouvelle version à la prochaine ouverture de l'appli, sans nouvel appairage.
+
+## Nouveautés du 02/12/2026
+- **Supprimer un véhicule** : bouton 🗑 sur chaque lot, avec « Annuler » pendant 6 s. Un lot supprimé ne revient pas, même si la veille le renvoie (enchère changée, fin < 2 h…) : sa notification est créée en silence puis fermée aussitôt.
+- **Messages de la veille** : repliés dans un menu déroulant (nombre de messages et le plus récent visibles) ; les 20 derniers se déplient au toucher.
+
+Mise en ligne : remplace les fichiers chez l'hébergeur par ceux de ce dossier (ou `BCA-Alertes.zip`). Le téléphone prend la nouvelle version à la prochaine ouverture de l'appli, sans nouvel appairage.
